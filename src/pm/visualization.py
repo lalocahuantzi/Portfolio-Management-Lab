@@ -1,67 +1,70 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import seaborn as sns
 
-def plot_universe_dispersion(
-    prices: pd.DataFrame,
+def plot_corr_heatmap(
+    corr,
     *,
-    normalize: str = "first_valid",   # "first_valid" | "first_row"
-    ffill: bool = True,
-    title: str = "Universe Dispersion (Min–Max Band)",
-    figsize=(12, 5),
-    mean_label: str = "Universe Mean",
-    max_label: str = "Max Performer",
-    min_label: str = "Min Performer",
-    band_alpha: float = 0.15,
+    title = "Correlation Matrix of Returns",
+    figsize=(10, 8),
+    annot = False,
+    fmt = ".3f",
+    annot_size=8,
+    cmap = "coolwarm",
+    center = 0.0,
+    vmin = -1.0,
+    vmax = 1.0,
+    linewidths = 0.5,
+    cbar_shrink = 0.85,
+    xtick_rotation = 45,
+    ytick_rotation = 0,
+    ylabel = "",
 ):
     '''
-    Plot normalized cumulative paths dispersion for a universe of assets.
+    Plot a correlation matrix heatmap.
 
     Parameters
     --------------------
-    prices : pd.DataFrame
-        Price series (columns=tickers, index=dates).
-    normalize : str
-        - "first_valid": each asset is normalized by its first non-NaN value (suitable for dynamic universes where assets enter at different dates).
-        - "first_row": all assets normalized by the first row after optional ffill (common-start view).
-    ffill : bool
-        Forward-fill prices before normalization, this helps avoid gaps for the "first_row" mode.
+    returns : pd.DataFrame
+        Return series (columns=tickers, index=dates).
+    annot : bool
+        If True, annotate each cell with its correlation value.
     '''
+    if corr is None or corr.empty:
+        raise ValueError("corr is empty")
 
-    if prices is None or prices.empty:
-        raise ValueError("prices is empty")
+    if not isinstance(corr, pd.DataFrame):
+        raise TypeError("corr must be a pandas DataFrame")
 
-    px = prices.copy()
-
-    if ffill:
-        px = px.ffill()
-
-    if normalize == "first_row":
-        base = px.iloc[0]
-        cum = px.divide(base, axis=1)
-
-    elif normalize == "first_valid":
-        # Divide each column by its first valid value
-        base = px.apply(lambda s: s.loc[s.first_valid_index()] if s.first_valid_index() is not None else np.nan)
-        cum = px.divide(base, axis=1)
-
-    else:
-        raise ValueError("normalize must be 'first_valid' or 'first_row'")
-
-    mean_path = cum.mean(axis=1, skipna=True)
-    max_path = cum.max(axis=1, skipna=True)
-    min_path = cum.min(axis=1, skipna=True)
+    # Apply seaborn theme locally
+    sns.set_theme(style="darkgrid", context="notebook")
 
     plt.figure(figsize=figsize)
 
-    plt.plot(mean_path, label=mean_label, linewidth=2)
-    plt.plot(max_path, linestyle="--", label=max_label)
-    plt.plot(min_path, linestyle="--", label=min_label)
-
-    plt.fill_between(mean_path.index, min_path, max_path, alpha=band_alpha)
+    ax = sns.heatmap(
+        corr,
+        annot=annot,
+        fmt=fmt,
+        cmap=cmap,
+        center=center,
+        vmin=vmin,
+        vmax=vmax,
+        linewidths=linewidths,
+        cbar_kws={"shrink": cbar_shrink},
+        square=True,
+        annot_kws={"size": annot_size} if annot else None,
+    )
 
     plt.title(title)
-    plt.ylabel("Normalized Price")
-    plt.legend()
+    plt.ylabel(ylabel)
+
+    # Ticks formatting (keep consistent + readable)
+    plt.xticks(rotation=xtick_rotation, ha="right")
+    plt.yticks(rotation=ytick_rotation)
+
+    plt.tight_layout()
     plt.show()
 
+    # Reset matplotlib defaults (so we don't leak style outside)
+    plt.rcdefaults()
