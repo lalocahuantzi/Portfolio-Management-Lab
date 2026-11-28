@@ -89,4 +89,3 @@ def correlation_structure(returns):
         "effective_n_bets": eigvals.sum() ** 2 / (eigvals**2).sum(),
         "condition_number": np.linalg.cond(returns.cov().values),
     }
-

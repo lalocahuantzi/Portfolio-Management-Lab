@@ -68,8 +68,3 @@ def download_prices(tickers, price_data, start_date, end_date):
     prices = prices.reindex(columns=tickers_list)
 
     return prices
-
-
-
-
-
