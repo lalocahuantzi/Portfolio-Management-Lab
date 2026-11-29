@@ -6,25 +6,26 @@ import seaborn as sns
 from scipy.cluster.hierarchy import linkage, leaves_list
 from scipy.spatial.distance import squareform
 
+
 def plot_corr_heatmap(
     corr,
     *,
-    title = "Correlation Matrix of Returns",
+    title="Correlation Matrix of Returns",
     figsize=(10, 8),
-    annot = False,
-    fmt = ".2f",
+    annot=False,
+    fmt=".2f",
     annot_size=8,
-    cmap = "coolwarm",
-    center = 0.0,
-    vmin = -1.0,
-    vmax = 1.0,
-    linewidths = 0.5,
-    cbar_shrink = 0.85,
-    xtick_rotation = 45,
-    ytick_rotation = 0,
-    ylabel = "",
-    cluster = True,
-    lower_triangle = True,
+    cmap="coolwarm",
+    center=0.0,
+    vmin=-1.0,
+    vmax=1.0,
+    linewidths=0.5,
+    cbar_shrink=0.85,
+    xtick_rotation=45,
+    ytick_rotation=0,
+    ylabel="",
+    cluster=True,
+    lower_triangle=True,
 ):
     '''
     Plot a correlation matrix heatmap.
@@ -86,3 +87,61 @@ def plot_corr_heatmap(
 
         plt.tight_layout()
         plt.show()
+
+
+def plot_efficient_frontier(frontier, mu, cov, portfolios=None, title="Mean-Variance Frontier (long-only)", figsize=(10, 7)):
+    '''
+    Plots the minimum-variance frontier together with the individual assets and selected portfolios.
+    The efficient part (above the GMV) is drawn as a solid line and the inefficient part (below the GMV) as a dashed line.
+
+    Parameters
+    --------------------
+    frontier : pd.DataFrame
+        Output of efficient_frontier, with columns "Expected Return" and "Volatility".
+    mu : pd.Series
+        Expected returns of the assets.
+    cov : pd.DataFrame
+        Covariance matrix of asset returns.
+    portfolios : dict[str, tuple[float, float]] or None
+        Portfolios to highlight, as {name: (volatility, expected return)}.
+    '''
+    asset_vol = np.sqrt(np.diag(cov.values))
+    asset_ret = mu.reindex(cov.columns).values
+
+    # Split the frontier at the GMV (the portfolio with the lowest volatility)
+    frontier = frontier.sort_values("Expected Return").reset_index(drop=True)
+    i_gmv = frontier["Volatility"].idxmin()
+    efficient = frontier.iloc[i_gmv:]
+    inefficient = frontier.iloc[: i_gmv + 1]
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    # Minimum-variance frontier: efficient part (solid) and inefficient part (dashed)
+    ax.plot(efficient["Volatility"], efficient["Expected Return"], color="#2a6fdb", linewidth=2, label="Efficient frontier", zorder=2)
+    ax.plot(inefficient["Volatility"], inefficient["Expected Return"], color="#2a6fdb", linewidth=1.5, linestyle="--", alpha=0.6, label="Inefficient part", zorder=2)
+
+    # Individual assets, labeled with their ticker
+    ax.scatter(asset_vol, asset_ret, s=40, color="#8a8f98", edgecolor="white", linewidth=1, label="Individual assets", zorder=3)
+    for ticker, x, y in zip(cov.columns, asset_vol, asset_ret):
+        ax.annotate(ticker, (x, y), xytext=(5, 4), textcoords="offset points", fontsize=8, color="#3c4048")
+
+    # Selected portfolios (e.g. GMV, 1/N)
+    if portfolios:
+        markers = ["D", "s", "^", "P", "X"]
+        colors = ["#e07b39", "#2e9e6b", "#8e5ac8", "#c94b5b", "#4a4a4a"]
+        for (name, (vol, ret)), marker, color in zip(portfolios.items(), markers, colors):
+            ax.scatter(vol, ret, s=90, marker=marker, color=color, edgecolor="white", linewidth=1.5, label=name, zorder=4)
+
+    ax.set_title(title)
+    ax.set_xlabel("Annual Volatility")
+    ax.set_ylabel("Annualized Mean Return")
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.grid(color="#e3e5e8", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    ax.legend(frameon=False, loc="upper left")
+
+    plt.tight_layout()
+    plt.show()

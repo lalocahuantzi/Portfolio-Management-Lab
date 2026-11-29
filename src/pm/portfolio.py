@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
+
 def gmv_weights(cov, long_only=True, max_weight=1.0):
     '''
     Computes the Global Minimum Variance (GMV) portfolio weights (fully invested).
@@ -83,6 +84,7 @@ def portfolio_metrics(w, mu, cov, rf=0.0):
         "Sharpe Ratio": (port_return - rf) / port_vol,
     }, name=w.name)
 
+
 def weight_diagnostics(w, tol=1e-8):
     '''
     Summarizes the long and short positions of a portfolio.
@@ -92,7 +94,7 @@ def weight_diagnostics(w, tol=1e-8):
     w : pd.Series
         Portfolio weights indexed by asset names.
     tol : float
-        Weights with absolute value below tol are treated as zero.
+        Weights with absolute value below tolerance are treated as zero.
 
     Returns
     --------------------
@@ -110,3 +112,92 @@ def weight_diagnostics(w, tol=1e-8):
         "Short Exposure": short_w.abs().sum(),
         "Gross Exposure": w.abs().sum(),
     }, name=w.name)
+
+
+def max_return_weights(mu, max_weight=1.0):
+    '''
+    Computes the long-only portfolio with the highest expected return, given a maximum weight per asset.
+
+    Parameters
+    --------------------
+    mu : pd.Series
+        Expected returns indexed by asset names.
+    max_weight : float
+        Maximum weight allowed in any single asset.
+
+    Returns
+    --------------------
+    pd.Series
+        Weights indexed by asset names and weights sum to 1.
+    '''
+    w = pd.Series(0.0, index=mu.index, name="w_max_return")
+    remaining = 1.0
+
+    # Fill the assets with the highest expected return first, up to max_weight each
+    for asset in mu.sort_values(ascending=False).index:
+        if remaining < 1e-12:   # stop when the portfolio is fully invested (avoids floating-point leftovers)
+            break
+        w[asset] = min(max_weight, remaining)
+        remaining -= w[asset]
+
+    return w
+
+
+def efficient_frontier(mu, cov, target_returns, max_weight=1.0):
+    '''
+    Computes the long-only minimum-variance frontier: for each target return, the portfolio with the lowest variance.
+
+    Parameters
+    --------------------
+    mu : pd.Series
+        Expected returns (same scale as cov, e.g. annual).
+    cov : pd.DataFrame
+        Covariance matrix of asset returns.
+    target_returns : array-like
+        Target expected returns, between the minimum and the maximum feasible return.
+    max_weight : float
+        Maximum weight allowed in any single asset.
+
+    Returns
+    --------------------
+    pd.DataFrame
+        One row per portfolio (sorted by expected return) with its expected return, volatility and weights.
+    '''
+    n = cov.shape[0]
+    mu_arr = mu.reindex(cov.columns).values # Expected returns in the same order as covariance
+    cov_arr = cov.values
+
+    # The frontier is traced starting from the GMV: upwards for higher targets and downwards for lower targets.
+    # Each optimization starts from the previous solution, which is always close to the next one (faster and more stable)
+    w_gmv = gmv_weights(cov, max_weight=max_weight).values
+    r_gmv = w_gmv @ mu_arr
+
+    targets = np.sort(np.asarray(target_returns))
+    paths = [targets[targets >= r_gmv], targets[targets < r_gmv][::-1]] # Upwards from the GMV, then downwards from the GMV
+
+    rows = []
+    for path in paths:
+        w_prev = w_gmv
+        for target in path:
+            result = minimize(
+                fun=lambda w: w @ cov_arr @ w,                                    # Objective: Portfolio Variance
+                x0=w_prev,                                                        # Initial guess: previous solution
+                jac=lambda w: 2 * cov_arr @ w,                                    # Gradient of the variance
+                bounds=[(0.0, max_weight)] * n,                                   # No short selling, max weight per asset
+                constraints=[
+                    {"type": "eq", "fun": lambda w: w.sum() - 1},                 # Weights must sum to 1
+                    {"type": "eq", "fun": lambda w, t=target: w @ mu_arr - t},    # Portfolio return equals the target
+                ],
+                method="SLSQP",
+                options={"ftol": 1e-12, "maxiter": 1000},
+            )
+            if not result.success:
+                raise RuntimeError(f"Optimization failed for target return {target:.4f}: {result.message}")
+
+            w = result.x
+            w[np.abs(w) < 1e-10] = 0.0   # Remove numerical noise
+            w_prev = w
+
+            rows.append({"Expected Return": w @ mu_arr, "Volatility": np.sqrt(w @ cov_arr @ w), **dict(zip(cov.columns, w))})
+
+    return pd.DataFrame(rows).sort_values("Expected Return").reset_index(drop=True)
