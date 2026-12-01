@@ -89,7 +89,7 @@ def plot_corr_heatmap(
         plt.show()
 
 
-def plot_efficient_frontier(frontier, mu, cov, portfolios=None, title="Mean-Variance Frontier (long-only)", figsize=(10, 7)):
+def plot_efficient_frontier(frontier, mu, cov, portfolios=None, cml=None, title="Mean-Variance Frontier (long-only)", figsize=(10, 7)):
     '''
     Plots the minimum-variance frontier together with the individual assets and selected portfolios.
     The efficient part (above the GMV) is drawn as a solid line and the inefficient part (below the GMV) as a dashed line.
@@ -104,6 +104,8 @@ def plot_efficient_frontier(frontier, mu, cov, portfolios=None, title="Mean-Vari
         Covariance matrix of asset returns.
     portfolios : dict[str, tuple[float, float]] or None
         Portfolios to highlight, as {name: (volatility, expected return)}.
+    cml : tuple[float, tuple[float, float]] or None
+        Capital Market Line, as (rf, (volatility, expected return) of the tangency portfolio).
     '''
     asset_vol = np.sqrt(np.diag(cov.values))
     asset_ret = mu.reindex(cov.columns).values
@@ -119,6 +121,12 @@ def plot_efficient_frontier(frontier, mu, cov, portfolios=None, title="Mean-Vari
     # Minimum-variance frontier: efficient part (solid) and inefficient part (dashed)
     ax.plot(efficient["Volatility"], efficient["Expected Return"], color="#2a6fdb", linewidth=2, label="Efficient frontier", zorder=2)
     ax.plot(inefficient["Volatility"], inefficient["Expected Return"], color="#2a6fdb", linewidth=1.5, linestyle="--", alpha=0.6, label="Inefficient part", zorder=2)
+
+    # Capital Market Line: from the risk-free rate (zero volatility) through the tangency portfolio
+    if cml is not None:
+        rf, (vol_t, ret_t) = cml
+        vol_line = np.array([0.0, frontier["Volatility"].max()])
+        ax.plot(vol_line, rf + (ret_t - rf) / vol_t * vol_line, color="#3c4048", linewidth=1.2, linestyle=":", label="Capital Market Line", zorder=1)
 
     # Individual assets, labeled with their ticker
     ax.scatter(asset_vol, asset_ret, s=40, color="#8a8f98", edgecolor="white", linewidth=1, label="Individual assets", zorder=3)

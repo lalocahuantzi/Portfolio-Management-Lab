@@ -52,6 +52,61 @@ def gmv_weights(cov, long_only=True, max_weight=1.0):
     return pd.Series(w, index=cov.columns, name="w_gmv")
 
 
+def max_sharpe_weights(mu, cov, rf=0.0, max_weight=1.0):
+    '''
+    Computes the long-only portfolio with the highest Sharpe ratio (tangency portfolio).
+
+    Parameters
+    --------------------
+    mu : pd.Series
+        Expected returns (same scale as cov, e.g. annual).
+    cov : pd.DataFrame
+        Covariance matrix of asset returns.
+    rf : float
+        Risk-free rate (same scale as mu).
+    max_weight : float
+        Maximum weight allowed in any single asset.
+
+    Returns
+    --------------------
+    pd.Series
+        Maximum Sharpe ratio weights indexed by asset names and weights sum to 1.
+    '''
+    n = cov.shape[0]
+    mu_arr = mu.reindex(cov.columns).values # Expected returns in the same order as covariance
+    cov_arr = cov.values
+
+    if n * max_weight < 1:
+        raise ValueError(f"max_weight={max_weight} is too small: {n} assets cannot sum to 1")
+
+    def neg_sharpe(w):
+        # We minimize the negative Sharpe ratio (same as maximizing the Sharpe ratio)
+        return -(w @ mu_arr - rf) / np.sqrt(w @ cov_arr @ w)
+
+    def neg_sharpe_grad(w):
+        # Gradient of the negative Sharpe ratio
+        vol = np.sqrt(w @ cov_arr @ w)
+        excess = w @ mu_arr - rf
+        return -(mu_arr / vol - excess * (cov_arr @ w) / vol**3)
+
+    result = minimize(
+        fun=neg_sharpe,                                              # Objective: negative Sharpe ratio
+        x0=np.full(n, 1 / n),                                        # Initial guess: equal weights (1/N)
+        jac=neg_sharpe_grad,                                         # Gradient of the objective
+        bounds=[(0.0, max_weight)] * n,                              # No short selling, max weight per asset
+        constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],  # Fully invested portfolio
+        method="SLSQP",
+        options={"ftol": 1e-12, "maxiter": 1000},
+    )
+    if not result.success:
+        raise RuntimeError(f"Optimization failed: {result.message}")
+
+    w = result.x
+    w[np.abs(w) < 1e-10] = 0.0 # Remove numerical noise
+
+    return pd.Series(w, index=cov.columns, name="w_max_sharpe")
+
+
 def portfolio_metrics(w, mu, cov, rf=0.0):
     '''
     Computes the expected return, volatility and Sharpe ratio of a portfolio.
