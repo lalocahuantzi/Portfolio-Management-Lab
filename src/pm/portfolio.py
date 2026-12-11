@@ -91,7 +91,7 @@ def max_sharpe_weights(mu, cov, rf=0.0, max_weight=1.0):
 
     result = minimize(
         fun=neg_sharpe,                                              # Objective: negative Sharpe ratio
-        x0=np.full(n, 1 / n),                                        # Initial guess: equal weights (1/N)
+        x0=gmv_weights(cov, max_weight=max_weight).values,           # Initial guess: GMV weights (a feasible, well-diversified starting point)                            
         jac=neg_sharpe_grad,                                         # Gradient of the objective
         bounds=[(0.0, max_weight)] * n,                              # No short selling, max weight per asset
         constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],  # Fully invested portfolio
