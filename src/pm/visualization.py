@@ -153,3 +153,41 @@ def plot_efficient_frontier(frontier, mu, cov, portfolios=None, cml=None, title=
 
     plt.tight_layout()
     plt.show()
+
+
+def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date", max_weight=None, figsize=(14, 5)):
+    '''
+    Plots the target weights of a strategy over time as a heatmap (assets x rebalancing dates).
+
+    Parameters
+    --------------------
+    weights : pd.DataFrame
+        Target weights (index=rebalancing dates, columns=securities).
+    title : str
+        Title of the plot.
+    max_weight : float or None
+        Upper limit of the color scale (e.g. the maximum weight per asset). If None, the largest weight is used.
+    figsize : tuple
+        Size of the figure.
+    '''
+    data = weights.T # Assets in rows, dates in columns
+    data.columns = data.columns.strftime("%Y-%m")
+
+    with sns.axes_style("white"):
+        fig, ax = plt.subplots(figsize=figsize)
+        sns.heatmap(
+            data,
+            cmap="Blues",
+            vmin=0.0,
+            vmax=max_weight if max_weight is not None else data.values.max(),
+            linewidths=0.3,
+            linecolor="white",
+            cbar_kws={"label": "Weight", "format": plt.FuncFormatter(lambda v, _: f"{v:.0%}")},
+            ax=ax,
+        )
+        ax.set_title(title)
+        ax.set_xlabel("Rebalancing date")
+        ax.set_ylabel("")
+        plt.xticks(rotation=90)
+        plt.tight_layout()
+        plt.show()
