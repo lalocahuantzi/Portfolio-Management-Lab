@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 
@@ -63,3 +64,49 @@ def weights_history(returns, rf_yield, dates, strategies, window, periods=252):
             history[name].append(strategy(mu, cov, rf).rename(date))
 
     return {name: pd.DataFrame(rows) for name, rows in history.items()}
+
+
+def simulate_portfolio(returns, target_weights, cost=0.001):
+    '''
+    Simulates the daily returns of a strategy that is rebalanced to its target weights at each rebalancing date.
+    Between rebalancing dates, the weights drift with prices. At each rebalancing date, the turnover is measured and a proportional transaction cost is paid.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=securities, index=dates).
+    target_weights : pd.DataFrame
+        Target weights (index=rebalancing dates, columns=securities).
+    cost : float
+        Transaction cost per dollar bought or sold (e.g. 0.001 for 10 bp).
+
+    Returns
+    --------------------
+    pd.DataFrame
+        Daily gross and net returns of the strategy (columns=['Gross', 'Net']), from the day after the first rebalancing date.
+    pd.Series
+        Turnover at each rebalancing date. The initial purchase (first rebalancing date) is not included.
+    '''
+    dates = target_weights.index
+    returns = returns.loc[dates[0]:, target_weights.columns].iloc[1:] # Only returns after the first rebalancing date
+
+    w = target_weights.iloc[0].values # Initial purchase at the first rebalancing date (no cost)
+    gross, net, turnover = [], [], {}
+
+    for day, r in zip(returns.index, returns.values):
+        port_ret = w @ r # Portfolio return with the weights at the start of the day
+        w = w * (1 + r) / (1 + port_ret) # Weights drift with prices
+        day_cost = 0.0
+
+        if day in dates: # Rebalance at the close of the rebalancing date
+            target = target_weights.loc[day].values
+            turnover[day] = np.abs(target - w).sum() # Total bought and sold, as a fraction of the portfolio
+            day_cost = cost * turnover[day]
+            w = target
+
+        gross.append(port_ret)
+        net.append((1 + port_ret) * (1 - day_cost) - 1) # The cost is paid on the value of the portfolio at the close
+
+    sim = pd.DataFrame({"Gross": gross, "Net": net}, index=returns.index)
+
+    return sim, pd.Series(turnover, name="Turnover")
