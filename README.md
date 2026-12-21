@@ -1,6 +1,6 @@
 # Portfolio Management Lab
 
-A personal project that applies Modern Portfolio Theory to a universe of US-listed securities, from data and return construction to portfolio optimization.
+A personal project that applies Modern Portfolio Theory to a universe of US-listed securities, covering data preparation, return estimation, portfolio optimization and out-of-sample backtesting.
 
 ## Current scope
 
@@ -9,7 +9,7 @@ At this stage, the project includes:
 - **Data (notebook 01):** daily adjusted prices for 15 US-listed securities over a fixed 5-year window (Nov 2021 – Oct 2026) from Yahoo Finance, VOO and QQQ as benchmarks, and the 3-month Treasury yield from FRED as the risk-free rate.
 - **Returns and MPT inputs (notebook 01):** simple returns, annualized $\mu$ and $\Sigma$, the estimation uncertainty of $\mu$ (standard errors and 95% confidence intervals) and the correlation structure of $\Sigma$ (principal components and condition number).
 - **Portfolio construction (notebook 02):** correlation heatmap, Global Minimum Variance (GMV) portfolio, mean-variance frontier and maximum Sharpe ratio portfolio with the Capital Market Line. All portfolios are long-only with a maximum weight of 20% per asset and are solved numerically with `scipy`.
-- **Out-of-sample backtest (notebook 03):** the GMV, maximum Sharpe and equally weighted (1/N) portfolios are estimated with a rolling 2-year window and rebalanced monthly, with weight drift, turnover and a proportional transaction cost of 10 bp per dollar traded. They are compared with VOO and QQQ over December 2023 – October 2026, and with the full-sample weights of notebook 02 over the same period.
+- **Out-of-sample backtest (notebook 03):** GMV and maximum Sharpe portfolios are estimated using a rolling 2-year window. Both strategies and the equally weighted portfolio (1/N) are rebalanced monthly, incorporating weight drift, turnover and transaction costs of 10 bp per dollar traded. They are compared with VOO and QQQ over December 2023 – October 2026, and with the full-sample weights of notebook 02 over the same period.
 
 Risk analysis (notebook 04) and factor analysis (notebook 05) are planned as next steps.
 
@@ -26,7 +26,7 @@ Out-of-sample results (Dec 2023 – Oct 2026, annualized, net of transaction cos
 | QQQ | 22.5% | 20.7% | 0.87 |
 
 - The GMV portfolio, which only depends on $\Sigma$, has the lowest volatility and a Sharpe ratio similar to 1/N.
-- The maximum Sharpe portfolio, the best one in-sample, falls below 1/N out-of-sample, because its weights depend on noisy estimates of $\mu$.
+- The maximum Sharpe portfolio achieves the highest in-sample Sharpe ratio but underperforms 1/N out-of-sample, consistent with its sensitivity to expected return estimation errors.
 - All portfolios beat VOO and QQQ, but this comparison is affected by the selection bias of the universe, since the assets were chosen in 2025–2026.
 
 ## Repository structure
