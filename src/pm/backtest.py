@@ -110,3 +110,30 @@ def simulate_portfolio(returns, target_weights, cost=0.001):
     sim = pd.DataFrame({"Gross": gross, "Net": net}, index=returns.index)
 
     return sim, pd.Series(turnover, name="Turnover")
+
+
+def performance_summary(returns, rf, periods=252):
+    '''
+    Computes the annualized mean return, volatility and Sharpe ratio of each strategy from its daily returns.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=strategies, index=dates).
+    rf : float
+        Average annual risk-free rate over the same period, in decimals.
+    periods : int
+        Number of periods per year (252 for daily data).
+
+    Returns
+    --------------------
+    pd.DataFrame
+        One row per strategy, with columns "Mean Return", "Volatility" and "Sharpe Ratio".
+    '''
+    summary = pd.DataFrame({
+        "Mean Return": returns.mean() * periods,
+        "Volatility": returns.std() * np.sqrt(periods),
+    })
+    summary["Sharpe Ratio"] = (summary["Mean Return"] - rf) / summary["Volatility"]
+
+    return summary

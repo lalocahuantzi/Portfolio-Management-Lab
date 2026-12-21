@@ -191,3 +191,42 @@ def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date
         plt.xticks(rotation=90)
         plt.tight_layout()
         plt.show()
+
+
+def plot_growth(returns, title="Growth of $1", dashed=None, figsize=(12, 6)):
+    '''
+    Plots the value over time of $1 invested in each strategy, from its daily returns.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=strategies, index=dates).
+    title : str
+        Title of the plot.
+    dashed : list[str] or None
+        Columns drawn as dashed lines (e.g. the benchmarks).
+    figsize : tuple
+        Size of the figure.
+    '''
+    growth = (1 + returns).cumprod() # Value of $1 invested at the start of the period
+    colors = ["#e07b39", "#2e9e6b", "#8e5ac8", "#3c4048", "#8a8f98"] # Same order as the portfolios in notebook 02
+    dashed = dashed or []
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    for name, color in zip(growth.columns, colors):
+        ax.plot(growth.index, growth[name], color=color, linewidth=2, linestyle="--" if name in dashed else "-", label=name)
+
+    ax.axhline(1.0, color="#8a8f98", linewidth=0.8) # Initial value of $1
+    ax.set_title(title)
+    ax.set_xlabel("")
+    ax.set_ylabel("Value of $1 invested")
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"${v:.2f}"))
+    ax.grid(color="#e3e5e8", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    ax.legend(frameon=False, loc="upper left")
+
+    plt.tight_layout()
+    plt.show()
