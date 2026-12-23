@@ -5,6 +5,7 @@ import seaborn as sns
 
 from scipy.cluster.hierarchy import linkage, leaves_list
 from scipy.spatial.distance import squareform
+from scipy.stats import norm
 
 
 def plot_corr_heatmap(
@@ -228,5 +229,65 @@ def plot_growth(returns, title="Growth of $1", dashed=None, figsize=(12, 6)):
         ax.spines[side].set_visible(False)
     ax.legend(frameon=False, loc="upper left")
 
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_return_distribution(returns, var_lines=None, title="Distribution of Daily Returns", bins=100, ncols=3, figsize=(15, 8)):
+    '''
+    Plots the histogram of the daily returns of each series (one panel per series), with the normal distribution that has the same mean and standard deviation.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=series, index=dates).
+    var_lines : dict or None
+        Vertical lines to draw at minus the VaR, as {label: pd.Series with the VaR of each series as a positive loss}.
+    title : str
+        Title of the figure.
+    bins : int
+        Number of bins of each histogram (the same bins are used in all panels).
+    ncols : int
+        Number of panels per row.
+    figsize : tuple
+        Size of the figure.
+    '''
+    n_series = returns.shape[1]
+    nrows = int(np.ceil(n_series / ncols))
+    fig, axes = plt.subplots(nrows, ncols, figsize=figsize, sharex=True, sharey=True, squeeze=False)
+    axes = axes.flatten()
+
+    edges = np.linspace(returns.min().min(), returns.max().max(), bins + 1) # Same bins for all panels, so they can be compared
+    x = np.linspace(edges[0], edges[-1], 500)
+    line_styles = ["-", "--", ":"]
+
+    for ax, name in zip(axes, returns.columns):
+        r = returns[name]
+        ax.hist(r, bins=edges, density=True, color="#c9ccd1", edgecolor="white", linewidth=0.5, label="Daily returns")
+        ax.plot(x, norm.pdf(x, loc=r.mean(), scale=r.std()), color="#3c4048", linewidth=1.5, label="Normal distribution")
+
+        for (label, var), style in zip((var_lines or {}).items(), line_styles):
+            ax.axvline(-var[name], color="#e07b39", linewidth=1.5, linestyle=style, label=label)
+
+        ax.set_title(name)
+        ax.tick_params(labelbottom=True) # Show the x-axis values in every panel
+        ax.xaxis.set_major_locator(plt.MultipleLocator(0.04)) # A tick every 4%
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{round(v, 4) + 0:.0%}")) # "+ 0" avoids a "-0%" label
+        ax.grid(color="#e3e5e8", linewidth=0.8)
+        ax.set_axisbelow(True)
+        for side in ["top", "right"]:
+            ax.spines[side].set_visible(False)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    if n_series < len(axes): # Use the first empty panel for the legend
+        for ax in axes[n_series:]:
+            ax.axis("off")
+        axes[n_series].legend(handles, labels, frameon=False, loc="center")
+    else:
+        fig.legend(handles, labels, frameon=False, loc="lower center", ncol=len(labels))
+
+    fig.suptitle(title)
+    fig.supxlabel("Daily return")
+    fig.supylabel("Density")
     plt.tight_layout()
     plt.show()
