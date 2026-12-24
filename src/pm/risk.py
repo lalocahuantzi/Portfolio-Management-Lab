@@ -150,3 +150,27 @@ def max_drawdown_table(returns):
     table["Max Drawdown"] = table["Max Drawdown"].astype(float)
 
     return table
+
+
+def var_exceedances(returns, level=0.95, window=252):
+    '''
+    Backtests the historical VaR: on each day, the VaR is estimated with the previous 'window' days only, and the day is an exceedance if its loss is larger than the VaR.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=series, index=dates).
+    level : float
+        Confidence level (e.g. 0.95 for 95%).
+    window : int
+        Number of previous days used to estimate the VaR of each day.
+
+    Returns
+    --------------------
+    pd.DataFrame
+        True on the test days when the loss was larger than the VaR (exceedances). The first 'window' days are only used for estimation.
+    '''
+    var = -returns.rolling(window).quantile(1 - level).shift(1) # VaR of each day, estimated with the 'window' days before it
+    var = var.iloc[window:] # Test days: from the first day with a full window
+
+    return returns.loc[var.index] < -var

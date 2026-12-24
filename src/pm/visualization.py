@@ -332,3 +332,41 @@ def plot_drawdowns(drawdowns, title="Drawdowns", figsize=(12, 10)):
     fig.supylabel("Drawdown")
     plt.tight_layout()
     plt.show()
+
+
+def plot_rolling_volatility(volatility, title="Rolling Volatility", dashed=None, figsize=(12, 6)):
+    '''
+    Plots the rolling annualized volatility of each series over time.
+
+    Parameters
+    --------------------
+    volatility : pd.DataFrame
+        Rolling annualized volatility of each series (columns=series, index=dates).
+    title : str
+        Title of the plot.
+    dashed : list[str] or None
+        Columns drawn as dashed lines (e.g. the benchmarks).
+    figsize : tuple
+        Size of the figure.
+    '''
+    colors = ["#e07b39", "#2e9e6b", "#8e5ac8", "#3c4048", "#8a8f98"] # Same order as the portfolios in notebooks 02 and 03
+    dashed = dashed or []
+
+    fig, ax = plt.subplots(figsize=figsize)
+
+    for name, color in zip(volatility.columns, colors):
+        ax.plot(volatility.index, volatility[name], color=color, linewidth=1.8, linestyle="--" if name in dashed else "-", label=name)
+
+    ax.set_title(title)
+    ax.set_xlabel("")
+    ax.set_ylabel("Annualized volatility")
+    ax.set_ylim(bottom=0)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.grid(color="#e3e5e8", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    ax.legend(frameon=False, loc="upper left")
+
+    plt.tight_layout()
+    plt.show()
