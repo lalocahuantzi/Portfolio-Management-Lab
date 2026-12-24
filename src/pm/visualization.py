@@ -291,3 +291,44 @@ def plot_return_distribution(returns, var_lines=None, title="Distribution of Dai
     fig.supylabel("Density")
     plt.tight_layout()
     plt.show()
+
+
+def plot_drawdowns(drawdowns, title="Drawdowns", figsize=(12, 10)):
+    '''
+    Plots the drawdown of each series over time (one panel per series, with the same axes): the fall of its value from its previous maximum.
+
+    Parameters
+    --------------------
+    drawdowns : pd.DataFrame
+        Drawdown of each series on each day (columns=series, index=dates), as returned by pm.risk.drawdowns.
+    title : str
+        Title of the figure.
+    figsize : tuple
+        Size of the figure.
+    '''
+    colors = ["#e07b39", "#2e9e6b", "#8e5ac8", "#3c4048", "#8a8f98"] # Same order as the portfolios in notebooks 02 and 03
+    n_series = drawdowns.shape[1]
+
+    fig, axes = plt.subplots(n_series, 1, figsize=figsize, sharex=True, sharey=True, squeeze=False)
+    axes = axes.flatten()
+
+    for ax, name, color in zip(axes, drawdowns.columns, colors):
+        dd = drawdowns[name]
+        ax.fill_between(dd.index, dd, 0, color=color, alpha=0.25, linewidth=0)
+        ax.plot(dd.index, dd, color=color, linewidth=1.2)
+        ax.axhline(0.0, color="#8a8f98", linewidth=0.8)
+
+        worst = dd.idxmin() # Mark the maximum drawdown
+        ax.annotate(f"{dd.min():.1%}", xy=(worst, dd.min()), xytext=(6, 0), textcoords="offset points", va="center", fontsize=9)
+
+        ax.set_title(name, loc="left", fontsize=10)
+        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{round(v, 4) + 0:.0%}"))
+        ax.grid(color="#e3e5e8", linewidth=0.8)
+        ax.set_axisbelow(True)
+        for side in ["top", "right"]:
+            ax.spines[side].set_visible(False)
+
+    fig.suptitle(title)
+    fig.supylabel("Drawdown")
+    plt.tight_layout()
+    plt.show()

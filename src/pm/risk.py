@@ -84,3 +84,69 @@ def normal_es(returns, level=0.95):
     z = norm.ppf(1 - level)
 
     return -(returns.mean() - returns.std() * norm.pdf(z) / (1 - level))
+
+
+def drawdowns(returns):
+    '''
+    Computes the drawdown of each series on each day: the fall of the value of $1 invested from its previous maximum.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=series, index=dates).
+
+    Returns
+    --------------------
+    pd.DataFrame
+        Drawdown of each series on each day (0 at a new maximum, negative below it).
+    '''
+    value = (1 + returns).cumprod() # Value of $1 invested at the start of the period
+    peak = value.cummax().clip(lower=1.0) # Highest value reached so far, including the initial $1
+
+    return value / peak - 1
+
+
+def max_drawdown_table(returns):
+    '''
+    Summarizes the maximum drawdown of each series: its size, the dates of the previous peak and of the lowest point, and the date when the series recovered its previous peak.
+
+    Parameters
+    --------------------
+    returns : pd.DataFrame
+        Daily simple returns (columns=series, index=dates).
+
+    Returns
+    --------------------
+    pd.DataFrame
+        One row per series, with columns "Max Drawdown", "Peak", "Trough" and "Recovery".
+        "Peak" is None if the peak was the initial $1, and "Recovery" is None if the series had not recovered its peak by the end of the period.
+        "Time to Trough" and "Time to Recovery" are measured in trading days.
+        "Time to Recovery" is None if the previous peak has not been recovered.
+    '''
+    value = (1 + returns).cumprod() # Value of $1 invested at the start of the period
+    dd = drawdowns(returns)
+    rows = {}
+
+    for name in returns.columns:
+        trough = dd[name].idxmin() # Date of the lowest point
+        before = value[name].loc[:trough]
+        peak_value = max(before.max(), 1.0) # Highest value before the lowest point, including the initial $1
+        after = value[name].loc[trough:]
+        recovered = after[after >= peak_value] # Days at or above the previous peak
+        # Positions in the index to measure duration in trading days
+        peak_pos = before.argmax() if before.max() > 1.0 else -1
+        trough_pos = returns.index.get_loc(trough)
+        recovery_pos = returns.index.get_loc(recovered.index[0]) if len(recovered) > 0 else None
+
+        rows[name] = {
+            "Max Drawdown": dd[name].min(),
+            "Peak": before.idxmax().date() if before.max() > 1.0 else None,
+            "Trough": trough.date(),
+            "Recovery": recovered.index[0].date() if len(recovered) > 0 else None,
+            "Time to Trough": trough_pos - peak_pos,
+            "Time to Recovery": recovery_pos - trough_pos if recovery_pos is not None else None}
+
+    table = pd.DataFrame(rows).T
+    table["Max Drawdown"] = table["Max Drawdown"].astype(float)
+
+    return table
