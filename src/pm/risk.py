@@ -174,3 +174,25 @@ def var_exceedances(returns, level=0.95, window=252):
     var = var.iloc[window:] # Test days: from the first day with a full window
 
     return returns.loc[var.index] < -var
+
+
+def risk_contributions(w, cov):
+    '''
+    Splits the volatility of a portfolio among its assets.
+
+    Parameters
+    --------------------
+    w : pd.Series
+        Portfolio weights indexed by asset names.
+    cov : pd.DataFrame
+        Covariance matrix of asset returns (same scale as the volatility, e.g. annual).
+
+    Returns
+    --------------------
+    pd.Series
+        Risk contribution of each asset. The contributions sum to the volatility of the portfolio.
+    '''
+    w = w.reindex(cov.columns) # Same asset order as the covariance matrix
+    port_vol = np.sqrt(w @ cov @ w)
+
+    return w * (cov @ w) / port_vol

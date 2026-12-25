@@ -156,7 +156,7 @@ def plot_efficient_frontier(frontier, mu, cov, portfolios=None, cml=None, title=
     plt.show()
 
 
-def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date", max_weight=None, figsize=(14, 5)):
+def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date", max_weight=None, figsize=(14, 5), label="Weight", cmap="Blues"):
     '''
     Plots the target weights of a strategy over time as a heatmap (assets x rebalancing dates).
 
@@ -168,6 +168,10 @@ def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date
         Title of the plot.
     max_weight : float or None
         Upper limit of the color scale (e.g. the maximum weight per asset). If None, the largest weight is used.
+    label : str
+        Label of the color bar.
+    cmap : str
+        Color map of the heatmap (e.g. "Blues" for weights, "Reds" for risk shares).
     figsize : tuple
         Size of the figure.
     '''
@@ -178,12 +182,12 @@ def plot_weights_history(weights, title="Target Weights at Each Rebalancing Date
         fig, ax = plt.subplots(figsize=figsize)
         sns.heatmap(
             data,
-            cmap="Blues",
+            cmap=cmap,
             vmin=0.0,
             vmax=max_weight if max_weight is not None else data.values.max(),
             linewidths=0.3,
             linecolor="white",
-            cbar_kws={"label": "Weight", "format": plt.FuncFormatter(lambda v, _: f"{v:.0%}")},
+            cbar_kws={"label": label, "format": plt.FuncFormatter(lambda v, _: f"{v:.0%}")},
             ax=ax,
         )
         ax.set_title(title)
