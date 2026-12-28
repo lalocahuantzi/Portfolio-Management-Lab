@@ -1,6 +1,10 @@
 import pandas as pd
 import yfinance as yf
 import numpy as np
+from io import BytesIO, StringIO
+from urllib.request import urlopen
+from zipfile import ZipFile
+
 
 def download_prices(tickers, price_data, start_date, end_date):
     '''
@@ -68,3 +72,34 @@ def download_prices(tickers, price_data, start_date, end_date):
     prices = prices.reindex(columns=tickers_list)
 
     return prices
+
+
+def download_french_factors(url):
+    '''
+    Downloads a daily factor file from the Kenneth French Data Library.
+
+    Parameters
+    --------------------
+    url : str
+        Address of the zipped csv file with daily factor returns.
+
+    Returns
+    --------------------
+    pd.DataFrame
+        Daily factor returns in decimals (columns=factors, index=dates).
+    '''
+    with urlopen(url) as response:
+        zipped = ZipFile(BytesIO(response.read()))
+    lines = zipped.read(zipped.namelist()[0]).decode("latin1").splitlines()
+
+    # The file has text before and after the table: keep only the rows that start with a date (YYYYMMDD)
+    is_data = [line.strip()[:8].isdigit() for line in lines]
+    header = lines[is_data.index(True) - 1] # The column names are in the row before the first date
+    rows = [line for line, keep in zip(lines, is_data) if keep]
+
+    factors = pd.read_csv(StringIO("\n".join([header] + rows)), index_col=0)
+    factors.index = pd.to_datetime(factors.index.astype(str).str.strip(), format="%Y%m%d")
+    factors.index.name = "Date"
+    factors.columns = factors.columns.str.strip()
+
+    return factors.replace([-99.99, -999], np.nan) / 100 # Missing values are coded as -99.99 or -999; percent -> decimal
